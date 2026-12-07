@@ -371,7 +371,7 @@ public class GeminiChatService
             ["contents"] = contents.ToArray(),
             // Bound answer length (voice replies must stay short), lower the
             // default ~1.0 temperature to reduce topic drift, and disable
-            // gemini-2.5-flash "thinking" by default for lower voice latency.
+            // Gemini "thinking" by default for lower voice latency.
             ["generationConfig"] = new
             {
                 temperature = temperature ?? _options.Value.Temperature,

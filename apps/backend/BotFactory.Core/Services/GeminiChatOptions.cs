@@ -6,7 +6,7 @@ namespace BotFactory.Core.Services;
 /// </summary>
 public class GeminiChatOptions
 {
-    public string ChatModel { get; set; } = "gemini-2.5-flash";
+    public string ChatModel { get; set; } = "gemini-3.5-flash";
 
     /// <summary>
     /// Limit for one Gemini call, from the request until the last streamed chunk.
@@ -41,7 +41,7 @@ public class GeminiChatOptions
 
     /// <summary>
     /// Sampling temperature. Lower is more focused and less prone to topic drift
-    /// than gemini-2.5-flash's default (~1.0), which suits a factual voice assistant.
+    /// than Gemini's default (~1.0), which suits a factual voice assistant.
     /// </summary>
     public double Temperature { get; set; } = 0.3;
 
@@ -66,7 +66,7 @@ public class GeminiChatOptions
     public int MaxOutputTokens { get; set; } = 512;
 
     /// <summary>
-    /// gemini-2.5-flash "thinking" budget in tokens. 0 disables thinking (lowest
+    /// Gemini "thinking" budget in tokens. 0 disables thinking (lowest
     /// latency, recommended for voice); -1 lets the model decide dynamically.
     /// Caution: with thinking enabled, <see cref="MaxOutputTokens"/> must also
     /// cover thinking tokens or the model can return empty text.
