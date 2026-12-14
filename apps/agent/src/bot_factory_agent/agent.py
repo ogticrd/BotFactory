@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from typing import Any
 
 from livekit.agents import (
@@ -43,8 +44,12 @@ from bot_factory_agent.types import RoomMetadata
 logger = logging.getLogger("agent")
 # ElevenLabs Scribe realtime STT expects ISO 639-3 (e.g. spa), not BCP-47 es-419.
 ELEVENLABS_STT_LANGUAGE_CODE = "spa"
-# TTS language for eleven_flash_v2_5 (BCP-47-style code).
+# TTS language for eleven_v4_turbo (BCP-47-style code); sent as language_code.
 ELEVENLABS_TTS_LANGUAGE = "es"
+# Overridable so a deployment can fall back without a code change: the eleven_v3*/eleven_v4*
+# families go through the text-to-dialogue API, and an account without access to them gets
+# a socket that never returns audio. Set ELEVENLABS_TTS_MODEL=eleven_flash_v2_5 to revert.
+ELEVENLABS_TTS_MODEL = os.getenv("ELEVENLABS_TTS_MODEL", "eleven_v4_turbo")
 # Read once at import; AGENT_NAME must match agent dispatch on the room (set when .NET creates it).
 _env = load_env_config()
 _worker = load_worker_server_config()
@@ -230,16 +235,19 @@ async def entrypoint(ctx: JobContext) -> None:
     # Same ElevenLabs key for STT and TTS (contract with .NET); no LiveKit Cloud inference.
     stt = elevenlabs.STT(
         api_key=el_key,
-        model_id="scribe_v2_realtime",
+        model="scribe_v2_realtime",
         language_code=ELEVENLABS_STT_LANGUAGE_CODE,
         http_session=stt_session,
     )
     tts = elevenlabs.TTS(
         api_key=el_key,
         voice_id=meta.voice_id,
-        model="eleven_flash_v2_5",
+        # eleven_v4_turbo is synthesized through ElevenLabs' text-to-dialogue API, not
+        # text-to-speech: the plugin switches endpoint and socket on the model prefix.
+        model=ELEVENLABS_TTS_MODEL,
         language=ELEVENLABS_TTS_LANGUAGE,
     )
+    logger.info("tts model=%s voice_id=%s", ELEVENLABS_TTS_MODEL, meta.voice_id)
     # Shares a turn id between the backend chat-turn call and the per-stage
     # pipeline metrics so both waterfalls stitch together in the feed.
     turn_tracker = TurnMetricsTracker()
@@ -276,6 +284,10 @@ async def entrypoint(ctx: JobContext) -> None:
     user_away_timeout_sec = max(1.0, meta.no_speech_timeout_ms / 1000.0)
 
     turn_handling: dict[str, Any] = {
+        # Must live inside turn_handling: the deprecated `turn_detection=` kwarg of
+        # AgentSession is discarded whenever turn_handling is given, and the key then
+        # defaults to inference.TurnDetector() — LiveKit Cloud, which we do not use.
+        "turn_detection": turn_detector,
         "interruption": {
             "enabled": meta.enable_barge_in,
             # Python SDK: seconds of user speech before interrupting the agent (not milliseconds).
@@ -293,7 +305,6 @@ async def entrypoint(ctx: JobContext) -> None:
 
     session = AgentSession(
         vad=vad,
-        turn_detection=turn_detector,
         user_away_timeout=user_away_timeout_sec,
         turn_handling=turn_handling,
     )
